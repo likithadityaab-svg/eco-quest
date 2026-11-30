@@ -11,7 +11,7 @@ router.use(verifyToken);
 router.get('/categories', async (req, res, next) => {
   try {
     const [rows] = await pool.query(
-      'SELECT DISTINCT category FROM lessons WHERE is_active = 1 ORDER BY category ASC'
+      'SELECT DISTINCT category FROM lessons WHERE is_published = 1 ORDER BY category ASC'
     );
     return res.json({ success: true, data: rows.map(r => r.category) });
   } catch (err) {
@@ -25,7 +25,7 @@ router.get('/', async (req, res, next) => {
     const { category, difficulty, page = 1, limit = 20 } = req.query;
     const offset = (parseInt(page) - 1) * parseInt(limit);
 
-    let where = ['l.is_active = 1'];
+    let where = ['l.is_published = 1'];
     const params = [];
 
     if (category) { where.push('l.category = ?'); params.push(category); }
@@ -64,10 +64,10 @@ router.get('/:id', async (req, res, next) => {
     const lessonId = parseInt(req.params.id);
 
     const [rows] = await pool.query(
-      `SELECT l.*, lp.status AS progress_status, lp.started_at, lp.completed_at
+      `SELECT l.*, lp.status AS progress_status, lp.completed_at
        FROM lessons l
        LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ?
-       WHERE l.id = ? AND l.is_active = 1`,
+       WHERE l.id = ? AND l.is_published = 1`,
       [req.user.id, lessonId]
     );
 
@@ -87,7 +87,7 @@ router.post('/:id/start', async (req, res, next) => {
     const lessonId = parseInt(req.params.id);
     const userId = req.user.id;
 
-    const [lesson] = await pool.query('SELECT id FROM lessons WHERE id = ? AND is_active = 1', [lessonId]);
+    const [lesson] = await pool.query('SELECT id FROM lessons WHERE id = ? AND is_published = 1', [lessonId]);
     if (lesson.length === 0) {
       return res.status(404).json({ success: false, message: 'Lesson not found.' });
     }
@@ -102,12 +102,12 @@ router.post('/:id/start', async (req, res, next) => {
         return res.json({ success: true, message: 'Lesson already completed.', data: existing[0] });
       }
       await pool.query(
-        "UPDATE lesson_progress SET status = 'in_progress', started_at = NOW(), updated_at = NOW() WHERE id = ?",
+        "UPDATE lesson_progress SET status = 'in_progress' WHERE id = ?",
         [existing[0].id]
       );
     } else {
       await pool.query(
-        "INSERT INTO lesson_progress (user_id, lesson_id, status, started_at, created_at, updated_at) VALUES (?, ?, 'in_progress', NOW(), NOW(), NOW())",
+        "INSERT INTO lesson_progress (user_id, lesson_id, status) VALUES (?, ?, 'in_progress')",
         [userId, lessonId]
       );
     }
@@ -125,7 +125,7 @@ router.post('/:id/complete', async (req, res, next) => {
     const userId = req.user.id;
 
     const [lessonRows] = await pool.query(
-      'SELECT id, title, points_reward FROM lessons WHERE id = ? AND is_active = 1',
+      'SELECT id, title, points_reward FROM lessons WHERE id = ? AND is_published = 1',
       [lessonId]
     );
     if (lessonRows.length === 0) {
@@ -145,17 +145,24 @@ router.post('/:id/complete', async (req, res, next) => {
 
     if (existing.length > 0) {
       await pool.query(
-        "UPDATE lesson_progress SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = ?",
+        "UPDATE lesson_progress SET status = 'completed', completed_at = NOW() WHERE id = ?",
         [existing[0].id]
       );
     } else {
       await pool.query(
-        "INSERT INTO lesson_progress (user_id, lesson_id, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, 'completed', NOW(), NOW(), NOW(), NOW())",
+        "INSERT INTO lesson_progress (user_id, lesson_id, status, completed_at) VALUES (?, ?, 'completed', NOW())",
         [userId, lessonId]
       );
     }
 
-    const updatedUser = await awardPoints(pool, userId, lesson.points_reward, `Completed lesson: ${lesson.title}`, 'lesson_complete');
+    const updatedUser = await awardPoints(
+      pool,
+      userId,
+      lesson.points_reward,
+      `Completed lesson: ${lesson.title}`,
+      'lesson_complete',
+      `lesson_complete:${userId}:${lessonId}`
+    );
 
     return res.json({
       success: true,

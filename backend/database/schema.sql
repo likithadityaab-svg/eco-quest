@@ -7,6 +7,10 @@ SET FOREIGN_KEY_CHECKS = 0;
 SET SQL_MODE = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
 
 -- Drop tables in reverse dependency order
+DROP TABLE IF EXISTS reward_events;
+DROP TABLE IF EXISTS activity_days;
+DROP TABLE IF EXISTS levels;
+DROP TABLE IF EXISTS refresh_tokens;
 DROP TABLE IF EXISTS activity_logs;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS club_members;
@@ -25,6 +29,7 @@ DROP TABLE IF EXISTS quizzes;
 DROP TABLE IF EXISTS lesson_progress;
 DROP TABLE IF EXISTS lessons;
 DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS classes;
 DROP TABLE IF EXISTS institutions;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -51,29 +56,70 @@ CREATE TABLE institutions (
 -- TABLE 2: users
 -- ============================================================
 CREATE TABLE users (
-    id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    institution_id   INT UNSIGNED NULL,
-    name             VARCHAR(255) NOT NULL,
-    email            VARCHAR(255) NOT NULL,
-    password_hash    VARCHAR(255) NOT NULL,
-    role             ENUM('student','teacher','institution_admin','super_admin') NOT NULL DEFAULT 'student',
-    grade_class      VARCHAR(50) NULL,
-    points_total     INT NOT NULL DEFAULT 0,
-    level            INT NOT NULL DEFAULT 1,
-    streak_days      INT NOT NULL DEFAULT 0,
-    last_active      DATETIME NULL,
-    avatar_url       VARCHAR(500) NULL,
-    is_active        TINYINT(1) NOT NULL DEFAULT 1,
-    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    institution_id      INT UNSIGNED NULL,
+    class_id            INT UNSIGNED NULL,
+    name                VARCHAR(255) NOT NULL,
+    email               VARCHAR(255) NOT NULL,
+    password_hash       VARCHAR(255) NOT NULL,
+    role                ENUM('student','teacher','institution_admin','super_admin') NOT NULL DEFAULT 'student',
+    grade_class         VARCHAR(50) NULL,
+    points_total        INT NOT NULL DEFAULT 0,
+    level               INT NOT NULL DEFAULT 1,
+    streak_days         INT NOT NULL DEFAULT 0,
+    longest_streak      INT NOT NULL DEFAULT 0,
+    leaderboard_opt_out TINYINT(1) NOT NULL DEFAULT 0,
+    last_active         DATETIME NULL,
+    avatar_url          VARCHAR(500) NULL,
+    is_active           TINYINT(1) NOT NULL DEFAULT 1,
+    created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_email          (email),
     INDEX idx_users_institution_id     (institution_id),
+    INDEX idx_users_class_id           (class_id),
     INDEX idx_users_role               (role),
     INDEX idx_users_points_total       (points_total),
     INDEX idx_users_level              (level),
     INDEX idx_users_is_active          (is_active),
     CONSTRAINT fk_users_institution FOREIGN KEY (institution_id)
         REFERENCES institutions (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- TABLE 2b: classes
+-- ============================================================
+CREATE TABLE classes (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    institution_id  INT UNSIGNED NOT NULL,
+    teacher_id      INT UNSIGNED NULL,
+    name            VARCHAR(100) NOT NULL,
+    join_code       VARCHAR(20) NOT NULL,
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_classes_join_code   (join_code),
+    INDEX idx_classes_institution     (institution_id),
+    INDEX idx_classes_teacher         (teacher_id),
+    CONSTRAINT fk_classes_institution FOREIGN KEY (institution_id)
+        REFERENCES institutions (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_classes_teacher FOREIGN KEY (teacher_id)
+        REFERENCES users (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- TABLE 2c: refresh_tokens
+-- ============================================================
+CREATE TABLE refresh_tokens (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    token_hash  VARCHAR(64) NOT NULL,
+    expires_at  DATETIME NOT NULL,
+    revoked     TINYINT(1) NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_rt_token_hash (token_hash),
+    INDEX idx_rt_user (user_id),
+    CONSTRAINT fk_rt_user FOREIGN KEY (user_id)
+        REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
@@ -128,6 +174,7 @@ CREATE TABLE quizzes (
     time_limit_minutes  INT NOT NULL DEFAULT 10,
     pass_score          INT NOT NULL DEFAULT 60,
     points_reward       INT NOT NULL DEFAULT 20,
+    is_daily_eligible   TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (id),
     INDEX idx_quizzes_lesson (lesson_id),
     CONSTRAINT fk_quizzes_lesson FOREIGN KEY (lesson_id)
@@ -156,17 +203,22 @@ CREATE TABLE quiz_questions (
 -- TABLE 7: quiz_attempts
 -- ============================================================
 CREATE TABLE quiz_attempts (
-    id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    user_id       INT UNSIGNED NOT NULL,
-    quiz_id       INT UNSIGNED NOT NULL,
-    answers_json  TEXT NULL,
-    score         INT NOT NULL DEFAULT 0,
-    passed        TINYINT(1) NOT NULL DEFAULT 0,
-    completed_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id             INT UNSIGNED NOT NULL,
+    quiz_id             INT UNSIGNED NOT NULL,
+    answers_json        TEXT NULL,
+    shuffled_order_json TEXT NULL,
+    score               INT NOT NULL DEFAULT 0,
+    passed              TINYINT(1) NOT NULL DEFAULT 0,
+    status              ENUM('in_progress','completed','expired') NOT NULL DEFAULT 'completed',
+    started_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at          DATETIME NULL,
+    completed_at        DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     INDEX idx_quiz_attempts_user   (user_id),
     INDEX idx_quiz_attempts_quiz   (quiz_id),
     INDEX idx_quiz_attempts_passed (passed),
+    INDEX idx_quiz_attempts_status (status),
     CONSTRAINT fk_qa_user FOREIGN KEY (user_id) REFERENCES users   (id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_qa_quiz FOREIGN KEY (quiz_id) REFERENCES quizzes (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -175,30 +227,35 @@ CREATE TABLE quiz_attempts (
 -- TABLE 8: challenges
 -- ============================================================
 CREATE TABLE challenges (
-    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    created_by      INT UNSIGNED NOT NULL,
-    institution_id  INT UNSIGNED NULL,
-    title           VARCHAR(255) NOT NULL,
-    description     TEXT NOT NULL,
-    category        VARCHAR(100) NOT NULL,
-    difficulty      ENUM('easy','medium','hard') NOT NULL DEFAULT 'easy',
-    type            ENUM('daily','weekly','monthly') NOT NULL DEFAULT 'daily',
-    points_reward   INT NOT NULL DEFAULT 50,
-    start_date      DATE NOT NULL,
-    end_date        DATE NOT NULL,
-    requires_photo  TINYINT(1) NOT NULL DEFAULT 1,
-    is_active       TINYINT(1) NOT NULL DEFAULT 1,
-    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    created_by         INT UNSIGNED NOT NULL,
+    institution_id     INT UNSIGNED NULL,
+    class_id           INT UNSIGNED NULL,
+    title              VARCHAR(255) NOT NULL,
+    description        TEXT NOT NULL,
+    proof_instructions TEXT NULL,
+    category           VARCHAR(100) NOT NULL,
+    difficulty         ENUM('easy','medium','hard') NOT NULL DEFAULT 'easy',
+    type               ENUM('daily','weekly','monthly') NOT NULL DEFAULT 'daily',
+    repeat_rule        ENUM('once','daily','weekly','monthly') NOT NULL DEFAULT 'once',
+    points_reward      INT NOT NULL DEFAULT 50,
+    start_date         DATE NOT NULL,
+    end_date           DATE NOT NULL,
+    requires_photo     TINYINT(1) NOT NULL DEFAULT 1,
+    is_active          TINYINT(1) NOT NULL DEFAULT 1,
+    created_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     INDEX idx_challenges_created_by     (created_by),
     INDEX idx_challenges_institution_id (institution_id),
+    INDEX idx_challenges_class_id       (class_id),
     INDEX idx_challenges_type           (type),
     INDEX idx_challenges_difficulty     (difficulty),
     INDEX idx_challenges_category       (category),
     INDEX idx_challenges_is_active      (is_active),
     INDEX idx_challenges_dates          (start_date, end_date),
     CONSTRAINT fk_challenges_created_by    FOREIGN KEY (created_by)     REFERENCES users         (id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_challenges_institution   FOREIGN KEY (institution_id) REFERENCES institutions  (id) ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT fk_challenges_institution   FOREIGN KEY (institution_id) REFERENCES institutions  (id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_challenges_class         FOREIGN KEY (class_id)       REFERENCES classes       (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
@@ -210,6 +267,7 @@ CREATE TABLE challenge_submissions (
     challenge_id    INT UNSIGNED NOT NULL,
     description     TEXT NULL,
     photo_url       VARCHAR(500) NULL,
+    photo_hash      VARCHAR(64) NULL,
     status          ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
     reviewed_by     INT UNSIGNED NULL,
     review_note     TEXT NULL,
@@ -221,6 +279,7 @@ CREATE TABLE challenge_submissions (
     INDEX idx_cs_challenge   (challenge_id),
     INDEX idx_cs_status      (status),
     INDEX idx_cs_reviewed_by (reviewed_by),
+    INDEX idx_cs_photo_hash  (challenge_id, photo_hash),
     CONSTRAINT fk_cs_user        FOREIGN KEY (user_id)      REFERENCES users      (id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_cs_challenge   FOREIGN KEY (challenge_id) REFERENCES challenges (id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_cs_reviewed_by FOREIGN KEY (reviewed_by)  REFERENCES users      (id) ON DELETE SET NULL ON UPDATE CASCADE
@@ -230,13 +289,14 @@ CREATE TABLE challenge_submissions (
 -- TABLE 10: badges
 -- ============================================================
 CREATE TABLE badges (
-    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    name            VARCHAR(100) NOT NULL,
-    description     TEXT NOT NULL,
-    icon_url        VARCHAR(500) NULL,
-    criteria_type   ENUM('points','lessons','challenges','streak') NOT NULL,
-    criteria_value  INT NOT NULL,
-    points_bonus    INT NOT NULL DEFAULT 0,
+    id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name              VARCHAR(100) NOT NULL,
+    description       TEXT NOT NULL,
+    icon_url          VARCHAR(500) NULL,
+    criteria_type     ENUM('points','lessons','challenges','streak','first_lesson','quizzes_passed','perfect_quiz','category_challenges') NOT NULL,
+    criteria_value    INT NOT NULL,
+    criteria_category VARCHAR(100) NULL,
+    points_bonus      INT NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     INDEX idx_badges_criteria_type (criteria_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -396,19 +456,63 @@ CREATE TABLE notifications (
 -- TABLE 19: activity_logs
 -- ============================================================
 CREATE TABLE activity_logs (
-    id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    user_id        INT UNSIGNED NOT NULL,
-    action_type    VARCHAR(100) NOT NULL,
-    points_earned  INT NOT NULL DEFAULT 0,
-    description    TEXT NULL,
-    created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id          INT UNSIGNED NOT NULL,
+    action_type      VARCHAR(100) NOT NULL,
+    points_earned    INT NOT NULL DEFAULT 0,
+    description      TEXT NULL,
+    idempotency_key  VARCHAR(128) NULL,
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    INDEX idx_al_user        (user_id),
-    INDEX idx_al_action_type (action_type),
-    INDEX idx_al_created_at  (created_at),
+    UNIQUE KEY uq_al_idempotency (idempotency_key),
+    INDEX idx_al_user            (user_id),
+    INDEX idx_al_action_type     (action_type),
+    INDEX idx_al_created_at      (created_at),
     CONSTRAINT fk_al_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- End of schema.sql — 19 tables created
+-- TABLE 20: levels
+-- ============================================================
+CREATE TABLE levels (
+    id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name         VARCHAR(100) NOT NULL,
+    min_points   INT NOT NULL,
+    level_order  INT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_levels_order (level_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- TABLE 21: activity_days (IST calendar dates for streaks)
+-- ============================================================
+CREATE TABLE activity_days (
+    id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id        INT UNSIGNED NOT NULL,
+    activity_date  DATE NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_ad_user_date (user_id, activity_date),
+    INDEX idx_ad_user (user_id),
+    CONSTRAINT fk_ad_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- TABLE 22: reward_events (unseen level-up / badge celebrations)
+-- ============================================================
+CREATE TABLE reward_events (
+    id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id       INT UNSIGNED NOT NULL,
+    event_type    ENUM('level_up','badge') NOT NULL,
+    reference_id  INT UNSIGNED NULL,
+    title         VARCHAR(255) NOT NULL,
+    description   TEXT NULL,
+    is_seen       TINYINT(1) NOT NULL DEFAULT 0,
+    created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_re_user_seen (user_id, is_seen),
+    CONSTRAINT fk_re_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- End of schema.sql — 24 tables created
 -- ============================================================

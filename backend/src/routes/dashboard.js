@@ -311,4 +311,122 @@ router.get('/super-admin', requireRole('super_admin'), async (req, res, next) =>
   }
 });
 
+// GET /api/dashboard/teacher/classes — list teacher's assigned classes with join codes
+router.get('/teacher/classes', requireRole('teacher', 'institution_admin', 'super_admin'), async (req, res, next) => {
+  try {
+    let where = '';
+    const params = [];
+    if (req.user.role === 'teacher') {
+      where = 'WHERE c.teacher_id = ?';
+      params.push(req.user.id);
+    } else if (req.user.role === 'institution_admin' && req.user.institution_id) {
+      where = 'WHERE c.institution_id = ?';
+      params.push(req.user.institution_id);
+    }
+
+    const [classes] = await pool.query(
+      `SELECT c.id, c.name, c.join_code, c.institution_id, c.teacher_id, c.created_at,
+              COUNT(u.id) AS student_count
+       FROM classes c
+       LEFT JOIN users u ON u.class_id = c.id AND u.role = 'student' AND u.is_active = 1
+       ${where}
+       GROUP BY c.id, c.name, c.join_code, c.institution_id, c.teacher_id, c.created_at
+       ORDER BY c.name ASC`,
+      params
+    );
+
+    return res.json({ success: true, data: classes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/dashboard/teacher/classes/:id/regenerate-code — regenerate join code
+router.post('/teacher/classes/:id/regenerate-code', requireRole('teacher', 'institution_admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const classId = parseInt(req.params.id);
+    const [rows] = await pool.query('SELECT id, teacher_id, institution_id FROM classes WHERE id = ?', [classId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Class not found.' });
+    }
+    const cls = rows[0];
+    if (req.user.role === 'teacher' && cls.teacher_id !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let newCode = 'ECO';
+    for (let i = 0; i < 4; i += 1) {
+      newCode += chars[Math.floor(Math.random() * chars.length)];
+    }
+
+    await pool.query('UPDATE classes SET join_code = ? WHERE id = ?', [newCode, classId]);
+    return res.json({ success: true, data: { id: classId, join_code: newCode } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/teacher/challenges — teacher's challenges with submission counts
+router.get('/teacher/challenges', requireRole('teacher', 'institution_admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const [challenges] = await pool.query(
+      `SELECT c.id, c.title, c.category, c.difficulty, c.type, c.repeat_rule, c.points_reward, c.start_date, c.end_date, c.is_active,
+              COUNT(cs.id) AS submitted_count,
+              SUM(CASE WHEN cs.status = 'approved' THEN 1 ELSE 0 END) AS approved_count,
+              SUM(CASE WHEN cs.status = 'pending' THEN 1 ELSE 0 END) AS pending_count
+       FROM challenges c
+       LEFT JOIN challenge_submissions cs ON cs.challenge_id = c.id
+       WHERE c.created_by = ?
+       GROUP BY c.id
+       ORDER BY c.created_at DESC`,
+      [req.user.id]
+    );
+    return res.json({ success: true, data: challenges });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/teacher/class-progress — student progress table for teacher's classes
+router.get('/teacher/class-progress', requireRole('teacher', 'institution_admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const { search = '', class_id } = req.query;
+    let where = ["u.role = 'student'", 'u.is_active = 1'];
+    const params = [];
+
+    if (req.user.role === 'teacher') {
+      where.push('u.class_id IN (SELECT id FROM classes WHERE teacher_id = ?)');
+      params.push(req.user.id);
+    } else if (req.user.role === 'institution_admin' && req.user.institution_id) {
+      where.push('u.institution_id = ?');
+      params.push(req.user.institution_id);
+    }
+    if (class_id) {
+      where.push('u.class_id = ?');
+      params.push(parseInt(class_id));
+    }
+    if (search.trim()) {
+      where.push('u.name LIKE ?');
+      params.push(`%${search.trim()}%`);
+    }
+
+    const [students] = await pool.query(
+      `SELECT u.id, u.name, u.grade_class, u.points_total, u.level, u.streak_days, u.last_active,
+              (SELECT COUNT(*) FROM lesson_progress lp WHERE lp.user_id = u.id AND lp.status = 'completed') AS lessons_completed,
+              (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.user_id = u.id AND qa.passed = 1) AS quizzes_passed,
+              (SELECT COALESCE(ROUND(AVG(qa.score), 1), 0) FROM quiz_attempts qa WHERE qa.user_id = u.id AND qa.status = 'completed') AS avg_quiz_score,
+              (SELECT COUNT(*) FROM challenge_submissions cs WHERE cs.user_id = u.id AND cs.status = 'approved') AS challenges_approved
+       FROM users u
+       WHERE ${where.join(' AND ')}
+       ORDER BY u.points_total DESC`,
+      params
+    );
+
+    return res.json({ success: true, data: students });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

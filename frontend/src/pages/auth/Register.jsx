@@ -1,41 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Leaf } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import api from '../../api/axios';
 import { Button } from '../../components/ui';
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [institutions, setInstitutions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     name: '',
     email: '',
     password: '',
-    role: 'student',
-    institution_id: '1',
-    grade_class: '',
+    join_code: '',
   });
-
-  useEffect(() => {
-    api.get('/admin/public/institutions')
-      .then((res) => setInstitutions(res.data.data || []))
-      .catch(() => {});
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const user = await register({
-        ...form,
-        institution_id: form.institution_id ? parseInt(form.institution_id) : null,
+      await register({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        join_code: form.join_code.trim().toUpperCase(),
       });
       toast.success('Account created! Welcome to EcoQuest 🌱');
-      navigate(user.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
+      navigate('/student/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed');
     } finally {
@@ -51,8 +43,8 @@ export default function Register() {
           <span className="text-xl font-extrabold">EcoQuest</span>
         </div>
 
-        <h2 className="text-2xl font-bold text-slate-800">Create your account</h2>
-        <p className="text-sm text-slate-500 mt-1">Join your school or college eco-community</p>
+        <h2 className="text-2xl font-bold text-slate-800">Student Registration</h2>
+        <p className="text-sm text-slate-500 mt-1">Enter your teacher&apos;s class join code to get started</p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -92,53 +84,27 @@ export default function Register() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Role</label>
-              <select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full rounded-xl border-slate-200 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-              >
-                <option value="student">Student</option>
-                <option value="teacher">Teacher</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Grade / Class</label>
-              <input
-                type="text"
-                value={form.grade_class}
-                onChange={(e) => setForm({ ...form, grade_class: e.target.value })}
-                className="w-full rounded-xl border-slate-200 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                placeholder="e.g. Grade 9-A"
-              />
-            </div>
-          </div>
-
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">School / College</label>
-            <select
-              value={form.institution_id}
-              onChange={(e) => setForm({ ...form, institution_id: e.target.value })}
-              className="w-full rounded-xl border-slate-200 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-            >
-              {institutions.map((inst) => (
-                <option key={inst.id} value={inst.id}>
-                  {inst.name} ({inst.city})
-                </option>
-              ))}
-            </select>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Class Join Code</label>
+            <input
+              type="text"
+              required
+              value={form.join_code}
+              onChange={(e) => setForm({ ...form, join_code: e.target.value.toUpperCase() })}
+              className="w-full rounded-xl border-slate-200 text-sm uppercase tracking-wider font-mono focus:border-emerald-500 focus:ring-emerald-500"
+              placeholder="e.g. ECO9A1"
+            />
+            <p className="text-[11px] text-slate-400 mt-1">Ask your teacher for your class join code (demo: ECO9A1).</p>
           </div>
 
-          <Button type="submit" loading={loading} className="w-full py-2.5">
-            Create Account
+          <Button type="submit" loading={loading} size="lg" className="w-full">
+            Create Student Account
           </Button>
         </form>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
+        <p className="mt-6 text-center text-sm text-slate-500">
           Already have an account?{' '}
-          <Link to="/login" className="text-emerald-600 font-semibold hover:underline">
+          <Link to="/login" className="font-semibold text-emerald-700 hover:underline">
             Sign in
           </Link>
         </p>

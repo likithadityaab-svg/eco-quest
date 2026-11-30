@@ -11,23 +11,31 @@ export default function Quiz() {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [quiz, setQuiz] = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(600);
 
+  const startQuiz = async () => {
+    setLoading(true);
+    try {
+      const metaRes = await api.get(`/quizzes/lesson/${lessonId}`);
+      const startRes = await api.post(`/quizzes/${metaRes.data.data.id}/start`);
+      setQuiz(startRes.data.data);
+      setAttemptId(startRes.data.data.attempt_id);
+      setTimeLeft((startRes.data.data?.time_limit_minutes || 10) * 60);
+    } catch {
+      toast.error('No quiz found for this lesson');
+      navigate(`/student/lessons/${lessonId}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    api.get(`/quizzes/lesson/${lessonId}`)
-      .then((res) => {
-        setQuiz(res.data.data);
-        setTimeLeft((res.data.data?.time_limit_minutes || 10) * 60);
-      })
-      .catch(() => {
-        toast.error('No quiz found for this lesson');
-        navigate(`/student/lessons/${lessonId}`);
-      })
-      .finally(() => setLoading(false));
+    startQuiz();
   }, [lessonId]);
 
   useEffect(() => {
@@ -41,7 +49,7 @@ export default function Quiz() {
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      const res = await api.post(`/quizzes/${quiz.id}/attempt`, { answers });
+      const res = await api.post(`/quizzes/${quiz.id}/attempt`, { answers, attempt_id: attemptId });
       setResult(res.data.data);
       if (res.data.data.passed) {
         toast.success(`Passed! Score: ${res.data.data.score}%`);
@@ -111,7 +119,7 @@ export default function Quiz() {
           </div>
 
           <div className="mt-6 flex justify-end gap-3">
-            <Button variant="outline" onClick={() => { setResult(null); setAnswers({}); }}>Retry Quiz</Button>
+            <Button variant="outline" onClick={() => { setResult(null); setAnswers({}); startQuiz(); }}>Retry Quiz</Button>
             <Button onClick={() => navigate('/student/lessons')}>Back to Lessons</Button>
           </div>
         </Card>

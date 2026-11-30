@@ -84,7 +84,7 @@ router.get('/:id', async (req, res, next) => {
 
     // Badges
     const [badges] = await pool.query(
-      `SELECT b.id, b.name, b.description, b.icon_url, b.points_required,
+      `SELECT b.id, b.name, b.description, b.icon_url, b.criteria_value,
               ub.earned_at
        FROM user_badges ub
        JOIN badges b ON ub.badge_id = b.id
@@ -131,7 +131,6 @@ router.put('/:id', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'No fields to update.' });
     }
 
-    fields.push('updated_at = NOW()');
     values.push(userId);
 
     await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);

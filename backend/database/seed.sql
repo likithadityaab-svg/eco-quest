@@ -10,21 +10,28 @@ INSERT IGNORE INTO institutions (id, name, type, city, state, country) VALUES
 (2, 'Eco Warriors College', 'college', 'Bengaluru', 'Karnataka', 'India'),
 (3, 'Nature First Academy', 'school', 'Mumbai', 'Maharashtra', 'India');
 
--- 2. Users (password for all demo accounts: password123)
+-- 2. Classes (teacher-issued join codes)
+INSERT IGNORE INTO classes (id, institution_id, teacher_id, name, join_code) VALUES
+(1, 1, 3, 'Grade 9-A', 'ECO9A1'),
+(2, 1, 3, 'Grade 9-B', 'ECO9B2'),
+(3, 1, 3, 'Grade 10-A', 'ECO10A'),
+(4, 2, 9, 'B.Sc Env', 'ECOBSC');
+
+-- 2b. Users (password for all demo accounts: password123)
 -- Hash generated for 'password123' with bcryptjs (10 rounds)
-INSERT IGNORE INTO users (id, institution_id, name, email, password_hash, role, grade_class, points_total, level, streak_days, is_active) VALUES
-(1, NULL, 'Dr. Meera Nair', 'superadmin@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'super_admin', NULL, 0, 1, 0, 1),
-(2, 1, 'Rajesh Kumar', 'admin@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'institution_admin', NULL, 120, 1, 3, 1),
-(3, 1, 'Priya Sharma', 'teacher@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'teacher', 'Grade 9-A', 240, 2, 5, 1),
-(4, 1, 'Aarav Patel', 'student@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-A', 480, 3, 7, 1),
-(5, 1, 'Diya Krishnan', 'diya@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-A', 620, 4, 12, 1),
-(6, 1, 'Rohan Verma', 'rohan@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-B', 350, 2, 4, 1),
-(7, 1, 'Ananya Iyer', 'ananya@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 10-A', 540, 3, 9, 1),
-(8, 2, 'Vikram Singh', 'vikram@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'institution_admin', NULL, 100, 1, 2, 1),
-(9, 2, 'Sneha Reddy', 'sneha@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'teacher', 'B.Sc Env', 310, 2, 6, 1),
-(10, 2, 'Karthik Rao', 'karthik@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'B.Sc Year 2', 710, 4, 14, 1),
-(11, 2, 'Neha Gupta', 'neha@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'B.Sc Year 1', 410, 3, 5, 1),
-(12, 3, 'Arjun Mehta', 'arjun@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 8-A', 390, 2, 6, 1);
+INSERT IGNORE INTO users (id, institution_id, class_id, name, email, password_hash, role, grade_class, points_total, level, streak_days, longest_streak, is_active) VALUES
+(1, NULL, NULL, 'Dr. Meera Nair', 'superadmin@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'super_admin', NULL, 0, 1, 0, 0, 1),
+(2, 1, NULL, 'Rajesh Kumar', 'admin@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'institution_admin', NULL, 120, 1, 3, 3, 1),
+(3, 1, 1, 'Priya Sharma', 'teacher@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'teacher', 'Grade 9-A', 240, 2, 5, 5, 1),
+(4, 1, 1, 'Aarav Patel', 'student@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-A', 480, 3, 7, 7, 1),
+(5, 1, 1, 'Diya Krishnan', 'diya@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-A', 620, 4, 12, 12, 1),
+(6, 1, 2, 'Rohan Verma', 'rohan@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 9-B', 350, 2, 4, 4, 1),
+(7, 1, 3, 'Ananya Iyer', 'ananya@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 10-A', 540, 3, 9, 9, 1),
+(8, 2, NULL, 'Vikram Singh', 'vikram@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'institution_admin', NULL, 100, 1, 2, 2, 1),
+(9, 2, 4, 'Sneha Reddy', 'sneha@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'teacher', 'B.Sc Env', 310, 2, 6, 6, 1),
+(10, 2, 4, 'Karthik Rao', 'karthik@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'B.Sc Year 2', 710, 4, 14, 14, 1),
+(11, 2, 4, 'Neha Gupta', 'neha@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'B.Sc Year 1', 410, 3, 5, 5, 1),
+(12, 3, NULL, 'Arjun Mehta', 'arjun@ecoquest.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'student', 'Grade 8-A', 390, 2, 6, 6, 1);
 
 -- 3. Lessons
 INSERT IGNORE INTO lessons (id, title, description, category, difficulty, content_json, duration_minutes, points_reward, order_index, is_published) VALUES
@@ -136,5 +143,19 @@ INSERT IGNORE INTO notifications (user_id, title, message, type, is_read) VALUES
 (4, 'New Competition Active', 'Inter-School Green Olympiad 2026 is now live. Join now!', 'competition', 1),
 (3, 'Pending Review', 'Aarav Patel submitted "Plant a Native Sapling" for verification.', 'submission', 0),
 (3, 'Pending Review', 'Rohan Verma submitted "Cycle or Walk to Campus" for verification.', 'submission', 0);
+
+-- 14. Levels
+INSERT IGNORE INTO levels (id, name, min_points, level_order) VALUES
+(1, 'Seedling', 0, 1),
+(2, 'Sapling', 200, 2),
+(3, 'Young Tree', 450, 3),
+(4, 'Mighty Tree', 750, 4),
+(5, 'Forest Guardian', 1200, 5);
+
+-- 15. Extra MVP Badges
+INSERT IGNORE INTO badges (id, name, description, criteria_type, criteria_value, points_bonus) VALUES
+(7, 'First Sprout', 'Complete your very first environmental lesson', 'first_lesson', 1, 15),
+(8, 'Quiz Whiz', 'Pass 2 environmental quizzes', 'quizzes_passed', 2, 30),
+(9, 'Perfectionist', 'Score 100% on any quiz', 'perfect_quiz', 1, 40);
 
 SET FOREIGN_KEY_CHECKS = 1;
