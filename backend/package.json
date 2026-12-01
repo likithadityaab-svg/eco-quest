@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
+    "build": "npm install --prefix ../frontend && npm run build --prefix ../frontend",
     "start": "node server.js",
     "dev": "node server.js"
   },

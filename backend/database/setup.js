@@ -17,6 +17,7 @@ async function setup() {
     port,
     user,
     password,
+    allowPublicKeyRetrieval: true,
     multipleStatements: true,
   });
 

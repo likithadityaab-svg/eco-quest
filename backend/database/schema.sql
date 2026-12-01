@@ -330,11 +330,11 @@ CREATE TABLE competition_participants (
     user_id          INT UNSIGNED NOT NULL,
     team_name        VARCHAR(100) NULL,
     points_earned    INT NOT NULL DEFAULT 0,
-    rank             INT NULL,
+    `rank`           INT NULL,
     PRIMARY KEY (id),
     INDEX idx_cp_competition (competition_id),
     INDEX idx_cp_user        (user_id),
-    INDEX idx_cp_rank        (rank),
+    INDEX idx_cp_rank        (`rank`),
     CONSTRAINT fk_cp_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_cp_user        FOREIGN KEY (user_id)        REFERENCES users        (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

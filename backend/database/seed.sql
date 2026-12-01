@@ -101,7 +101,7 @@ INSERT IGNORE INTO competitions (id, institution_id, name, description, type, st
 (2, 1, 'Green Valley House Cup', 'Individual student challenge sprint for Term 2.', 'individual', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY), 'active', 3),
 (3, NULL, 'Zero-Waste Campus Challenge', 'Team competition for reducing campus plastic waste.', 'team', DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 35 DAY), 'upcoming', 2);
 
-INSERT IGNORE INTO competition_participants (competition_id, user_id, team_name, points_earned, rank) VALUES
+INSERT IGNORE INTO competition_participants (competition_id, user_id, team_name, points_earned, `rank`) VALUES
 (1, 4, 'Green Ninjas', 480, 3),
 (1, 5, 'Eco Sparks', 620, 2),
 (1, 10, 'Solar Titans', 710, 1),

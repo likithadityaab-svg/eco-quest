@@ -37,6 +37,18 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'EcoQuest API is running', timestamp: new Date().toISOString() });
 });
 
+// Serve the built React app in production
+if (process.env.NODE_ENV === 'production') {
+  const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+  app.use(express.static(frontendDist));
+  app.get('*', (req, res) => {
+    if (req.path.startsWith('/api')) {
+      return res.status(404).json({ success: false, message: `Route ${req.originalUrl} not found` });
+    }
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+}
+
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route ${req.originalUrl} not found` });

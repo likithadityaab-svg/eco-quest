@@ -6,6 +6,7 @@ const pool = mysql.createPool({
   port: parseInt(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
+  allowPublicKeyRetrieval: true,
   database: process.env.DB_NAME || 'ecoquest',
   waitForConnections: true,
   connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
