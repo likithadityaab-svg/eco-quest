@@ -106,15 +106,31 @@ INSERT IGNORE INTO rewards (id, institution_id, name, description, points_cost, 
 INSERT IGNORE INTO competitions (id, institution_id, name, description, type, start_date, end_date, status, created_by) VALUES
 (1, NULL, 'Inter-School Green Olympiad 2026', 'Compete across schools & colleges to earn the most verified eco-points this month!', 'inter_institution', DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), 'active', 2),
 (2, 1, 'Green Valley House Cup', 'Individual student challenge sprint for Term 2.', 'individual', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY), 'active', 3),
-(3, NULL, 'Zero-Waste Campus Challenge', 'Team competition for reducing campus plastic waste.', 'team', DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 35 DAY), 'upcoming', 2);
+(3, NULL, 'Zero-Waste Campus Challenge', 'Team competition for reducing campus plastic waste.', 'team', DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 35 DAY), 'upcoming', 2),
+(4, 1, 'Eco Club Tree-Planting Marathon', 'Inter-club competition to plant and document native saplings.', 'club', DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 18 DAY), 'active', 3),
+(5, NULL, 'Earth Week Quiz Championship', 'National eco-literacy quiz sprint across all partner schools.', 'inter_institution', DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), 'completed', 1);
 
 INSERT IGNORE INTO competition_participants (competition_id, user_id, team_name, points_earned, `rank`) VALUES
-(1, 4, 'Green Ninjas', 480, 3),
-(1, 5, 'Eco Sparks', 620, 2),
 (1, 10, 'Solar Titans', 710, 1),
-(2, 4, NULL, 480, 2),
+(1, 5, 'Eco Sparks', 620, 2),
+(1, 7, 'Green Ninjas', 540, 3),
+(1, 4, 'Green Ninjas', 480, 4),
+(1, 11, 'Solar Titans', 410, 5),
+(1, 12, 'Nature Scouts', 390, 6),
+(1, 6, 'Eco Sparks', 350, 7),
 (2, 5, NULL, 620, 1),
-(2, 6, NULL, 350, 3);
+(2, 7, NULL, 540, 2),
+(2, 4, NULL, 480, 3),
+(2, 6, NULL, 350, 4),
+(4, 5, 'Green Valley Eco Club', 240, 1),
+(4, 4, 'Green Valley Eco Club', 190, 2),
+(4, 7, 'Zero Waste Warriors', 175, 3),
+(4, 6, 'Green Valley Eco Club', 130, 4),
+(5, 10, 'Eco Warriors College', 680, 1),
+(5, 5, 'Green Valley School', 590, 2),
+(5, 7, 'Green Valley School', 510, 3),
+(5, 4, 'Green Valley School', 440, 4),
+(5, 12, 'Nature First Academy', 370, 5);
 
 -- 11. Clubs
 INSERT IGNORE INTO clubs (id, institution_id, name, description, created_by) VALUES
@@ -125,16 +141,45 @@ INSERT IGNORE INTO clubs (id, institution_id, name, description, created_by) VAL
 INSERT IGNORE INTO club_members (club_id, user_id, role) VALUES
 (1, 4, 'leader'), (1, 5, 'member'), (1, 6, 'member'), (2, 7, 'leader'), (3, 10, 'leader');
 
--- 12. Activity Logs (last 7 days for charts)
+-- 12. Activity Logs (populated across last 30 days for week/month/all-time leaderboards & charts)
 INSERT IGNORE INTO activity_logs (user_id, action_type, points_earned, description, created_at) VALUES
-(4, 'lesson_completed', 25, 'Completed Climate Change Basics', DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(4, 'quiz_passed', 30, 'Passed Climate Change Quiz (100%)', DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(4, 'challenge_approved', 40, 'Approved: Plastic-Free Lunch Day', DATE_SUB(NOW(), INTERVAL 4 DAY)),
-(4, 'lesson_completed', 20, 'Completed Zero-Waste & Recycling', DATE_SUB(NOW(), INTERVAL 3 DAY)),
-(4, 'badge_earned', 50, 'Earned Green Streak 7 Badge', DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(4, 'quiz_passed', 25, 'Passed Zero-Waste Quiz (80%)', DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(5, 'challenge_approved', 40, 'Approved: Plastic-Free Lunch Day', DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(10, 'lesson_completed', 45, 'Completed Renewable Energy Future', DATE_SUB(NOW(), INTERVAL 1 DAY));
+(4, 'lesson_complete', 25, 'Completed Climate Change Basics', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(4, 'quiz_pass', 30, 'Passed Climate Change Quiz (100%)', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(4, 'challenge_complete', 40, 'Approved: Plastic-Free Lunch Day', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(4, 'lesson_complete', 20, 'Completed Zero-Waste & Recycling', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(4, 'badge_bonus', 50, 'Earned Green Streak 7 Badge', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(4, 'quiz_pass', 25, 'Passed Zero-Waste Quiz (80%)', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(5, 'challenge_complete', 40, 'Approved: Plastic-Free Lunch Day', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5, 'lesson_complete', 35, 'Completed Biodiversity & Ecosystems', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(5, 'quiz_pass', 35, 'Passed Biodiversity Quiz (100%)', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(5, 'challenge_complete', 100, 'Approved: Plant a Native Sapling', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(6, 'lesson_complete', 25, 'Completed Climate Change Basics', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(6, 'quiz_pass', 20, 'Passed Climate Change Quiz (67%)', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(7, 'lesson_complete', 30, 'Completed Water Conservation Mastery', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(7, 'challenge_complete', 90, 'Approved: Rainwater Bucket Setup', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(7, 'quiz_pass', 35, 'Passed Biodiversity Quiz (90%)', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+(10, 'lesson_complete', 45, 'Completed Renewable Energy Future', DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(10, 'challenge_complete', 200, 'Approved: Campus Clean-Up Drive', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(10, 'quiz_pass', 35, 'Passed Biodiversity Quiz (100%)', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(11, 'lesson_complete', 25, 'Completed Ocean Plastic & Marine Life', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(11, 'challenge_complete', 35, 'Approved: Cycle or Walk to Campus', DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(12, 'lesson_complete', 25, 'Completed Measuring Your Carbon Footprint', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(12, 'challenge_complete', 80, 'Approved: Home Energy Audit', DATE_SUB(NOW(), INTERVAL 11 DAY));
+
+-- 12b. Activity Days (for streak tracking)
+INSERT IGNORE INTO activity_days (user_id, activity_date) VALUES
+(4, DATE_SUB(CURDATE(), INTERVAL 6 DAY)),
+(4, DATE_SUB(CURDATE(), INTERVAL 5 DAY)),
+(4, DATE_SUB(CURDATE(), INTERVAL 4 DAY)),
+(4, DATE_SUB(CURDATE(), INTERVAL 3 DAY)),
+(4, DATE_SUB(CURDATE(), INTERVAL 2 DAY)),
+(4, DATE_SUB(CURDATE(), INTERVAL 1 DAY)),
+(4, CURDATE()),
+(5, DATE_SUB(CURDATE(), INTERVAL 2 DAY)),
+(5, DATE_SUB(CURDATE(), INTERVAL 1 DAY)),
+(5, CURDATE()),
+(10, DATE_SUB(CURDATE(), INTERVAL 1 DAY)),
+(10, CURDATE());
 
 -- 13. Notifications
 INSERT IGNORE INTO notifications (user_id, title, message, type, is_read) VALUES
